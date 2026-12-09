@@ -74,7 +74,7 @@
 
     <div class="field">
       <label for="name">ชื่อ (บุคคล / บริษัท) <span class="req">*</span></label>
-      <input id="name" type="text" autocomplete="name" data-rule="req" data-empty="กรุณากรอกชื่อ" placeholder="เช่น บริษัท ตัวอย่าง จำกัด">
+      <input id="name" type="text" autocomplete="name" maxlength="200" data-rule="req" data-empty="กรุณากรอกชื่อ" placeholder="เช่น บริษัท ตัวอย่าง จำกัด">
       <div class="msg"></div>
     </div>
 
@@ -146,7 +146,7 @@
       var id = prefix + '-' + f.k;
       return '<div class="field' + (f.full ? ' full' : '') + '">' +
         '<label for="' + id + '">' + f.label + ' <span class="req">*</span></label>' +
-        '<input id="' + id + '" type="text" autocomplete="off"' +
+        '<input id="' + id + '" type="text" autocomplete="off" maxlength="200"' +
         (f.numeric ? ' inputmode="numeric"' : '') +
         ' data-rule="' + (f.rule || 'req') + '"' +
         ' data-group="' + prefix + '" data-key="' + f.k + '"' +
@@ -273,9 +273,13 @@
       done.style.display = 'block';
       window.scrollTo(0, 0);
     })
-    .catch(function(){
-      banner.textContent = 'ส่งข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+    .catch(function(err){
+      // แสดงรหัสสาเหตุสั้นๆ ต่อท้าย เพื่อให้ไล่หาปัญหาได้ (เช่น Failed to fetch = ติดต่อเซิร์ฟเวอร์ไม่ได้)
+      var why = (err && err.message) ? err.message : 'unknown';
+      if (window.console) console.error('submit failed:', err);
+      banner.textContent = 'ส่งข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง (' + why + ')';
       banner.classList.add('show');
+      banner.scrollIntoView({block:'center', behavior:'smooth'});
     })
     .then(function(){
       sending = false;
