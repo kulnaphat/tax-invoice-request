@@ -1,9 +1,10 @@
 // สคริปต์รับข้อมูลจากฟอร์มขอใบกำกับภาษี แล้วเขียนลงแท็บ "คำขอใบกำกับภาษี" ของ Google Sheet นี้
-// (ถ้ายังไม่มีแท็บนี้ สคริปต์จะสร้างให้เองพร้อมหัวคอลัมน์)
+// และสร้างแท็บ "สรุปที่อยู่" (ที่อยู่ต่อกันเป็นบรรทัดเดียว) ด้วยสูตรที่ดึงจากแท็บหลักให้อัตโนมัติ
+// (ถ้ายังไม่มีแท็บเหล่านี้ สคริปต์จะสร้างให้เองพร้อมหัวคอลัมน์)
 // วิธีใช้: เปิด Google Sheet > Extensions > Apps Script > วางโค้ดนี้ > Deploy > Manage deployments
 //   > แก้ deployment เดิม > Version: New version > Deploy   (URL เดิมใช้ต่อได้)
 
-var VERSION = 2;
+var VERSION = 3;
 var SHEET_NAME = 'คำขอใบกำกับภาษี';
 var HEADERS = [
   'เวลาที่ส่ง', 'ชื่อ', 'เบอร์โทรศัพท์', 'เลขประจำตัวผู้เสียภาษี',
@@ -12,6 +13,9 @@ var HEADERS = [
   'จัดส่ง-เลขที่', 'จัดส่ง-ถนน', 'จัดส่ง-ตำบล/แขวง', 'จัดส่ง-อำเภอ/เขต', 'จัดส่ง-จังหวัด', 'จัดส่ง-รหัสไปรษณีย์'
 ];
 var ADDR_KEYS = ['no', 'road', 'subdistrict', 'district', 'province', 'zip'];
+
+var SUMMARY_NAME = 'สรุปที่อยู่';
+var SUMMARY_HEADERS = ['ลำดับ', 'ชื่อ', 'เลขประจำตัวผู้เสียภาษี', 'ที่อยู่ใบกำกับภาษี', 'ที่อยู่จัดส่งเอกสาร', 'เบอร์โทรศัพท์'];
 
 function doPost(e) {
   try {
@@ -46,6 +50,10 @@ function doPost(e) {
     } finally {
       lock.releaseLock();
     }
+
+    // ถ้ายังไม่มีแท็บสรุปที่อยู่ ให้สร้าง (ถ้าสร้างไม่ได้ ก็ไม่กระทบการบันทึกข้อมูลลูกค้า)
+    try { getSummarySheet_(); } catch (e2) {}
+
     return reply_({ ok: true });
   } catch (err) {
     return reply_({ ok: false, error: 'server error' });
@@ -55,6 +63,13 @@ function doPost(e) {
 // เปิด URL ของสคริปต์ในเบราว์เซอร์ตรงๆ จะเห็นข้อความนี้ เอาไว้เช็กว่าติดตั้งเวอร์ชันล่าสุดแล้ว
 function doGet() {
   return reply_({ ok: true, version: VERSION, message: 'tax invoice endpoint is running' });
+}
+
+// รันฟังก์ชันนี้ครั้งเดียวจากหน้า Apps Script (เลือก setupSummary > Run) เพื่อสร้างแท็บ "สรุปที่อยู่" ทันที
+// โดยไม่ต้องรอให้มีคนส่งฟอร์ม (ถ้ามีแท็บอยู่แล้วจะไม่ทำอะไร)
+function setupSummary() {
+  getSheet_();
+  getSummarySheet_();
 }
 
 function getSheet_() {
@@ -69,6 +84,51 @@ function getSheet_() {
     sheet.setColumnWidths(1, HEADERS.length, 140);
     sheet.setColumnWidth(1, 150);
   }
+  return sheet;
+}
+
+// แท็บสรุป: ลำดับ | ชื่อ | เลขประจำตัวผู้เสียภาษี | ที่อยู่ใบกำกับภาษี | ที่อยู่จัดส่งเอกสาร | เบอร์โทรศัพท์
+// ใช้สูตร ARRAYFORMULA แถวเดียว ดึงจากแท็บหลักทุกแถว (เพิ่ม/แก้/ลบในแท็บหลักแล้วแท็บนี้ตามเอง)
+// ที่อยู่ต่อกันเป็น: เลขที่ ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์ (ช่องที่เป็น "-" จะข้าม)
+function getSummarySheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(SUMMARY_NAME);
+  if (sheet) return sheet;
+
+  sheet = ss.insertSheet(SUMMARY_NAME);
+  var src = "'" + SHEET_NAME + "'!";
+  var ref = function (col) { return src + col + '2:' + col; };
+  var nameRef = ref('B');
+
+  // ต่อช่องที่อยู่ตามคอลัมน์ที่ให้มา คั่นด้วยเว้นวรรค ข้ามช่องที่เป็น "-"
+  var joinAddr = function (cols) {
+    var parts = cols.map(function (c, i) {
+      var r = ref(c);
+      return 'IF(' + r + '="-","",' + r + (i < cols.length - 1 ? '&" "' : '') + ')';
+    });
+    return '=ARRAYFORMULA(IF(' + nameRef + '="","",TRIM(' + parts.join('&') + ')))';
+  };
+  var pick = function (col) {
+    return '=ARRAYFORMULA(IF(' + nameRef + '="","",' + ref(col) + '))';
+  };
+
+  sheet.getRange(1, 1, 1, SUMMARY_HEADERS.length)
+    .setValues([SUMMARY_HEADERS]).setFontWeight('bold').setBackground('#e6f6ee');
+  sheet.getRange('A2').setFormula('=ARRAYFORMULA(IF(' + nameRef + '="","",ROW(' + nameRef + ')-1))');
+  sheet.getRange('B2').setFormula(pick('B'));
+  sheet.getRange('C2').setFormula(pick('D'));
+  sheet.getRange('D2').setFormula(joinAddr(['E', 'F', 'G', 'H', 'I', 'J']));
+  sheet.getRange('E2').setFormula(joinAddr(['L', 'M', 'N', 'O', 'P', 'Q']));
+  sheet.getRange('F2').setFormula(pick('C'));
+
+  sheet.setFrozenRows(1);
+  sheet.setColumnWidth(1, 60);
+  sheet.setColumnWidth(2, 220);
+  sheet.setColumnWidth(3, 170);
+  sheet.setColumnWidth(4, 380);
+  sheet.setColumnWidth(5, 380);
+  sheet.setColumnWidth(6, 130);
+  sheet.getRange('D:E').setWrap(true);
   return sheet;
 }
 
