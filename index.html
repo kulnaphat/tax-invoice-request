@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ขอใบกำกับภาษี</title>
-<meta name="claude:search" content="Simple mobile-friendly Thai form for requesting a tax invoice (ใบกำกับภาษี). A customer types their name, address and 13-digit tax ID, presses submit, and sees a success screen; if any field is empty it shows an error instead. Clean single-card layout, also known as a tax invoice request form.">
+<meta name="claude:search" content="Mobile-friendly Thai form for requesting a tax invoice (ใบกำกับภาษี). A customer enters name, phone, 13-digit tax ID, a structured invoice address and a document delivery address (with a checkbox to reuse the invoice address); every field is required and the data is saved to a Google Sheet. Clean single-card layout, also known as a tax invoice request form.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
@@ -21,36 +21,44 @@
   .card{width:100%;max-width:480px;background:var(--card);border-radius:16px;
     box-shadow:0 2px 14px rgba(20,40,60,.08);padding:28px 24px}
   h1{font-size:22px;margin:0 0 4px}
+  h2{font-size:16px;margin:28px 0 12px;padding-top:18px;border-top:1px solid var(--line);color:var(--brand)}
   .sub{color:var(--muted);margin:0 0 22px;font-size:14px}
-  .field{margin-bottom:18px}
-  label{display:block;font-weight:500;margin-bottom:6px}
+  .field{margin-bottom:16px;min-width:0}
+  label{display:block;font-weight:500;margin-bottom:6px;font-size:15px}
   label .req{color:var(--err)}
-  input,textarea{width:100%;font:inherit;color:inherit;padding:12px 14px;
+  input[type=text],input[type=tel],textarea{width:100%;font:inherit;color:inherit;padding:12px 14px;
     border:1.5px solid var(--line);border-radius:10px;background:#fff;outline:none;
     transition:border-color .15s, box-shadow .15s}
-  textarea{min-height:96px;resize:vertical}
-  input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(15,110,86,.15)}
-  .field.invalid input,.field.invalid textarea{border-color:var(--err);background:var(--err-bg)}
+  input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(15,110,86,.15)}
+  input.locked{background:#eef1f4;color:#55616f;cursor:not-allowed}
+  .field.invalid input{border-color:var(--err);background:var(--err-bg)}
   .msg{display:none;color:var(--err);font-size:13px;margin-top:5px}
   .field.invalid .msg{display:block}
   .hint{color:var(--muted);font-size:13px;margin-top:5px}
+  .hint.over{color:var(--err);font-weight:500}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  .grid .full{grid-column:1 / -1}
+  .check{display:flex;align-items:center;gap:10px;font-weight:500;cursor:pointer;
+    background:var(--bg);border-radius:10px;padding:12px 14px;margin:0 0 16px}
+  .check input{width:20px;height:20px;accent-color:var(--brand);flex:none;margin:0}
   button{font:inherit;font-weight:500;width:100%;padding:14px;border:0;border-radius:10px;
-    background:var(--brand);color:#fff;cursor:pointer;font-size:17px}
+    background:var(--brand);color:#fff;cursor:pointer;font-size:17px;margin-top:10px}
   button:hover{background:var(--brand-dark)}
-  button.ghost{background:#fff;color:var(--brand);border:1.5px solid var(--brand);margin-top:10px}
+  button:disabled{opacity:.7;cursor:wait}
+  button.ghost{background:#fff;color:var(--brand);border:1.5px solid var(--brand)}
   button.ghost:hover{background:#f1f8f5}
   .banner{display:none;background:var(--err-bg);color:var(--err);border-radius:10px;
     padding:10px 14px;margin-bottom:16px;font-size:14px}
   .banner.show{display:block}
   /* success */
   #done{display:none;text-align:center}
-  .check{width:76px;height:76px;border-radius:50%;background:var(--ok-bg);color:var(--ok);
+  .check-icon{width:76px;height:76px;border-radius:50%;background:var(--ok-bg);color:var(--ok);
     display:flex;align-items:center;justify-content:center;margin:6px auto 14px}
-  .check svg{width:40px;height:40px}
-  #done h2{margin:0 0 6px;font-size:24px;color:var(--ok)}
+  .check-icon svg{width:40px;height:40px}
+  #done h2{margin:0 0 6px;padding:0;border:0;font-size:24px;color:var(--ok)}
   #done p{margin:0 0 18px;color:var(--muted)}
-  .summary{text-align:left;background:var(--bg);border-radius:10px;padding:14px 16px;margin-bottom:18px;font-size:14px}
-  .summary dt{color:var(--muted);font-size:12px;margin-top:8px}
+  .summary{text-align:left;background:var(--bg);border-radius:10px;padding:14px 16px;margin:0 0 18px;font-size:14px}
+  .summary dt{color:var(--muted);font-size:12px;margin-top:10px}
   .summary dt:first-child{margin-top:0}
   .summary dd{margin:0;white-space:pre-wrap;word-break:break-word}
 </style>
@@ -60,41 +68,51 @@
 
   <form id="form" novalidate>
     <h1>ขอใบกำกับภาษี</h1>
-    <p class="sub">กรอกข้อมูลให้ครบทุกช่อง แล้วกดส่ง</p>
+    <p class="sub">กรอกข้อมูลให้ครบทุกช่อง ช่องไหนไม่มีให้ใส่ <b>-</b></p>
 
-    <div class="banner" id="banner" role="alert">กรุณากรอกข้อมูลให้ครบทุกช่อง</div>
+    <div class="banner" id="banner" role="alert"></div>
 
-    <div class="field" id="f-name">
+    <div class="field">
       <label for="name">ชื่อ (บุคคล / บริษัท) <span class="req">*</span></label>
-      <input id="name" type="text" autocomplete="name" placeholder="เช่น บริษัท ตัวอย่าง จำกัด">
-      <div class="msg">กรุณากรอกชื่อ</div>
+      <input id="name" type="text" autocomplete="name" data-rule="req" data-empty="กรุณากรอกชื่อ" placeholder="เช่น บริษัท ตัวอย่าง จำกัด">
+      <div class="msg"></div>
     </div>
 
-    <div class="field" id="f-address">
-      <label for="address">ที่อยู่ <span class="req">*</span></label>
-      <textarea id="address" autocomplete="street-address" placeholder="เลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์"></textarea>
-      <div class="msg">กรุณากรอกที่อยู่</div>
+    <div class="field">
+      <label for="phone">เบอร์โทรศัพท์ <span class="req">*</span></label>
+      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" data-rule="phone" placeholder="เช่น 0812345678">
+      <div class="msg"></div>
     </div>
 
-    <div class="field" id="f-tax">
+    <div class="field">
       <label for="tax">เลขประจำตัวผู้เสียภาษี <span class="req">*</span></label>
-      <input id="tax" type="text" inputmode="numeric" maxlength="17" autocomplete="off" placeholder="ตัวเลข 13 หลัก">
-      <div class="msg" id="tax-msg">กรุณากรอกเลขประจำตัวผู้เสียภาษี</div>
+      <input id="tax" type="text" inputmode="numeric" autocomplete="off" data-rule="tax" placeholder="ตัวเลข 13 หลัก">
+      <div class="hint" id="tax-count">กรอกแล้ว 0/13 หลัก</div>
+      <div class="msg"></div>
     </div>
 
-    <button type="submit">ส่งข้อมูล</button>
+    <h2>ที่อยู่สำหรับออกใบกำกับภาษี</h2>
+    <div class="grid" id="addr-inv"></div>
+
+    <h2>ที่อยู่สำหรับจัดส่งเอกสาร</h2>
+    <label class="check"><input type="checkbox" id="same"> ที่อยู่เดียวกับที่อยู่ในใบกำกับภาษี</label>
+    <div class="grid" id="addr-del"></div>
+
+    <button type="submit" id="submit">ส่งข้อมูล</button>
   </form>
 
   <section id="done" aria-live="polite">
-    <div class="check">
+    <div class="check-icon">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
     </div>
     <h2>Success</h2>
     <p>ส่งข้อมูลขอใบกำกับภาษีเรียบร้อยแล้ว</p>
     <dl class="summary">
       <dt>ชื่อ</dt><dd id="s-name"></dd>
-      <dt>ที่อยู่</dt><dd id="s-address"></dd>
+      <dt>เบอร์โทรศัพท์</dt><dd id="s-phone"></dd>
       <dt>เลขประจำตัวผู้เสียภาษี</dt><dd id="s-tax"></dd>
+      <dt>ที่อยู่ในใบกำกับภาษี</dt><dd id="s-inv"></dd>
+      <dt>ที่อยู่จัดส่งเอกสาร</dt><dd id="s-del"></dd>
     </dl>
     <button type="button" class="ghost" id="again">กรอกใหม่</button>
   </section>
@@ -103,71 +121,141 @@
 
 <script>
 (function(){
-  // ===== ตั้งค่า: วาง URL ของ Apps Script (ลงท้ายด้วย /exec) ตรงนี้ =====
+  // ===== ตั้งค่า: URL ของ Apps Script (ลงท้ายด้วย /exec) =====
   var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxFzAvE81Aa-uH2DPWV5rHQY-9OUMURClzXS9LJiCDsLlDZiqKBO8XFodXuwv3ISx-t/exec';
-  // ===================================================================
+  // ============================================================
 
-  var form = document.getElementById('form');
-  var done = document.getElementById('done');
-  var banner = document.getElementById('banner');
-  var els = {
-    name: document.getElementById('name'),
-    address: document.getElementById('address'),
-    tax: document.getElementById('tax')
-  };
-  var boxes = {
-    name: document.getElementById('f-name'),
-    address: document.getElementById('f-address'),
-    tax: document.getElementById('f-tax')
-  };
-  var taxMsg = document.getElementById('tax-msg');
+  // ช่องที่อยู่ (ใช้ซ้ำทั้งที่อยู่ใบกำกับภาษีและที่อยู่จัดส่ง) — แก้รายการนี้ที่เดียวเพื่อเพิ่ม/เปลี่ยนช่อง
+  var ADDR_FIELDS = [
+    {k:'no',          label:'เลขที่',        ph:'เช่น 134/1 หมู่ 7', full:true},
+    {k:'road',        label:'ถนน',          ph:'ไม่มีให้ใส่ -',     full:true},
+    {k:'subdistrict', label:'ตำบล / แขวง'},
+    {k:'district',    label:'อำเภอ / เขต'},
+    {k:'province',    label:'จังหวัด'},
+    {k:'zip',         label:'รหัสไปรษณีย์',  ph:'5 หลัก', rule:'zip', numeric:true}
+  ];
+  var ADDR_LABEL = {no:'เลขที่', road:'ถนน', subdistrict:'ต./แขวง', district:'อ./เขต', province:'จ.', zip:''};
 
-  function digits(s){ return s.replace(/\D/g,''); }
+  var $ = function(id){ return document.getElementById(id); };
+  var form = $('form'), done = $('done'), banner = $('banner'),
+      submitBtn = $('submit'), same = $('same');
 
-  function validate(){
-    var v = {
-      name: els.name.value.trim(),
-      address: els.address.value.trim(),
-      tax: digits(els.tax.value)
-    };
-    var ok = true;
+  // ---------- สร้างช่องที่อยู่ ----------
+  function buildAddress(box, prefix){
+    box.innerHTML = ADDR_FIELDS.map(function(f){
+      var id = prefix + '-' + f.k;
+      return '<div class="field' + (f.full ? ' full' : '') + '">' +
+        '<label for="' + id + '">' + f.label + ' <span class="req">*</span></label>' +
+        '<input id="' + id + '" type="text" autocomplete="off"' +
+        (f.numeric ? ' inputmode="numeric"' : '') +
+        ' data-rule="' + (f.rule || 'req') + '"' +
+        ' data-group="' + prefix + '" data-key="' + f.k + '"' +
+        (f.ph ? ' placeholder="' + f.ph + '"' : '') + '>' +
+        '<div class="msg"></div></div>';
+    }).join('');
+  }
+  buildAddress($('addr-inv'), 'inv');
+  buildAddress($('addr-del'), 'del');
 
-    // ช่องว่าง = ไม่ผ่าน
-    boxes.name.classList.toggle('invalid', !v.name);
-    boxes.address.classList.toggle('invalid', !v.address);
-    if (!v.name || !v.address) ok = false;
-
-    // เลขผู้เสียภาษี: ต้องกรอก และต้องครบ 13 หลัก
-    if (!els.tax.value.trim()){
-      taxMsg.textContent = 'กรุณากรอกเลขประจำตัวผู้เสียภาษี';
-      boxes.tax.classList.add('invalid'); ok = false;
-    } else if (v.tax.length !== 13){
-      taxMsg.textContent = 'เลขประจำตัวผู้เสียภาษีต้องมี 13 หลัก';
-      boxes.tax.classList.add('invalid'); ok = false;
-    } else {
-      boxes.tax.classList.remove('invalid');
-    }
-
-    banner.textContent = 'กรุณากรอกข้อมูลให้ครบทุกช่อง';
-    banner.classList.toggle('show', !ok);
-    return ok ? v : null;
+  function readAddr(prefix){
+    var a = {};
+    ADDR_FIELDS.forEach(function(f){ a[f.k] = $(prefix + '-' + f.k).value.trim(); });
+    return a;
+  }
+  function addrText(a){
+    var parts = [];
+    ADDR_FIELDS.forEach(function(f){
+      var v = a[f.k];
+      if (v && v !== '-') parts.push((ADDR_LABEL[f.k] ? ADDR_LABEL[f.k] + ' ' : '') + v);
+    });
+    return parts.join(' ') || '-';
   }
 
-  var submitBtn = form.querySelector('button[type=submit]');
-  var sending = false;
+  // ---------- กฎตรวจแต่ละช่อง (คืนข้อความ error หรือ '' ถ้าผ่าน) ----------
+  function digits(s){ return s.replace(/\D/g, ''); }
+  var RULES = {
+    req: function(v, el){
+      return v ? '' : (el.getAttribute('data-empty') || 'กรุณากรอก (ถ้าไม่มีให้ใส่ -)');
+    },
+    phone: function(v){
+      if (!v) return 'กรุณากรอกเบอร์โทรศัพท์';
+      if (/[^\d\s-]/.test(v)) return 'กรอกได้เฉพาะตัวเลข';
+      var n = digits(v).length;
+      return (n === 9 || n === 10) ? '' : 'เบอร์โทรศัพท์ต้องมี 9–10 หลัก (กรอกแล้ว ' + n + ' หลัก)';
+    },
+    tax: function(v){
+      if (!v) return 'กรุณากรอกเลขประจำตัวผู้เสียภาษี';
+      if (/[^\d\s-]/.test(v)) return 'กรอกได้เฉพาะตัวเลข';
+      var n = digits(v).length;
+      if (n < 13) return 'เลขขาดไป ' + (13 - n) + ' หลัก (ต้องมี 13 หลัก)';
+      if (n > 13) return 'เลขเกินมา ' + (n - 13) + ' หลัก (ต้องมี 13 หลัก)';
+      return '';
+    },
+    zip: function(v, el){
+      if (!v) return RULES.req(v, el);
+      return (v === '-' || /^\d{5}$/.test(v)) ? '' : 'ต้องเป็นเลข 5 หลัก หรือใส่ -';
+    }
+  };
 
+  function setError(el, msg){
+    var field = el.closest('.field');
+    field.classList.toggle('invalid', !!msg);
+    field.querySelector('.msg').textContent = msg || '';
+  }
+
+  // ---------- ที่อยู่จัดส่ง: ติ๊ก = ดึงจากที่อยู่ใบกำกับภาษี ----------
+  function syncDelivery(){
+    var on = same.checked;
+    ADDR_FIELDS.forEach(function(f){
+      var d = $('del-' + f.k);
+      if (on) { d.value = $('inv-' + f.k).value; setError(d, ''); }
+      d.readOnly = on;
+      d.classList.toggle('locked', on);
+    });
+  }
+  same.addEventListener('change', syncDelivery);
+
+  // ---------- ตรวจทั้งฟอร์ม ----------
+  function validate(){
+    var firstBad = null;
+    Array.prototype.forEach.call(form.querySelectorAll('[data-rule]'), function(el){
+      if (same.checked && el.getAttribute('data-group') === 'del') return; // ใช้ค่าจากใบกำกับภาษี
+      var msg = RULES[el.getAttribute('data-rule')](el.value.trim(), el);
+      setError(el, msg);
+      if (msg && !firstBad) firstBad = el;
+    });
+    if (firstBad) {
+      banner.textContent = 'กรุณากรอกข้อมูลให้ถูกต้องและครบทุกช่อง';
+      banner.classList.add('show');
+      firstBad.scrollIntoView({block:'center', behavior:'smooth'});
+      firstBad.focus({preventScroll:true});
+      return null;
+    }
+    banner.classList.remove('show');
+    var inv = readAddr('inv');
+    return {
+      name: $('name').value.trim(),
+      phone: digits($('phone').value),
+      tax: digits($('tax').value),
+      invoice: inv,
+      sameAddress: same.checked,
+      delivery: same.checked ? inv : readAddr('del')
+    };
+  }
+
+  // ---------- ส่งข้อมูล ----------
+  var sending = false;
   form.addEventListener('submit', function(e){
     e.preventDefault();
     if (sending) return;
     var v = validate();
-    if (!v) return;               // ไม่ครบ -> ไม่ส่ง ไม่ success
+    if (!v) return;               // ไม่ครบ/ไม่ถูกต้อง -> ไม่ส่ง ไม่ success
 
     sending = true;
     submitBtn.disabled = true;
     submitBtn.textContent = 'กำลังส่ง...';
 
-    // ส่งไปที่ Google Sheet (ผ่าน Apps Script) แล้วรอคำตอบว่าบันทึกสำเร็จจริง
-    // ใช้ text/plain เพื่อให้เบราว์เซอร์ส่งได้เลยโดยไม่ติดเรื่อง CORS preflight
+    // text/plain เพื่อให้เบราว์เซอร์ส่งได้เลยโดยไม่ติดเรื่อง CORS preflight
     fetch(SCRIPT_URL, {
       method: 'POST',
       headers: {'Content-Type': 'text/plain;charset=utf-8'},
@@ -176,14 +264,16 @@
     .then(function(res){ return res.json(); })
     .then(function(data){
       if (!data || !data.ok) throw new Error((data && data.error) || 'save failed');
-      document.getElementById('s-name').textContent = v.name;
-      document.getElementById('s-address').textContent = v.address;
-      document.getElementById('s-tax').textContent = v.tax;
+      $('s-name').textContent = v.name;
+      $('s-phone').textContent = v.phone;
+      $('s-tax').textContent = v.tax;
+      $('s-inv').textContent = addrText(v.invoice);
+      $('s-del').textContent = v.sameAddress ? 'เหมือนที่อยู่ในใบกำกับภาษี' : addrText(v.delivery);
       form.style.display = 'none';
       done.style.display = 'block';
+      window.scrollTo(0, 0);
     })
     .catch(function(){
-      // บันทึกไม่ได้ -> ไม่ขึ้น success
       banner.textContent = 'ส่งข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
       banner.classList.add('show');
     })
@@ -194,17 +284,29 @@
     });
   });
 
-  // พอพิมพ์แก้ ให้ข้อความแดงหายไปทีละช่อง
-  Object.keys(els).forEach(function(k){
-    els[k].addEventListener('input', function(){ boxes[k].classList.remove('invalid'); });
+  // ---------- ตัวช่วยตอนพิมพ์ ----------
+  function updateTaxCount(){
+    var n = digits($('tax').value.trim()).length;
+    var h = $('tax-count');
+    h.textContent = 'กรอกแล้ว ' + n + '/13 หลัก';
+    h.classList.toggle('over', n > 13);
+  }
+  form.addEventListener('input', function(e){
+    var el = e.target;
+    if (el.hasAttribute('data-rule')) setError(el, '');
+    if (el.id === 'tax') updateTaxCount();
+    if (same.checked && el.getAttribute('data-group') === 'inv') syncDelivery();
   });
 
-  document.getElementById('again').addEventListener('click', function(){
+  $('again').addEventListener('click', function(){
     form.reset();
+    syncDelivery();
+    updateTaxCount();
     banner.classList.remove('show');
+    Array.prototype.forEach.call(form.querySelectorAll('.field.invalid'), function(f){ f.classList.remove('invalid'); });
     done.style.display = 'none';
     form.style.display = 'block';
-    els.name.focus();
+    $('name').focus();
   });
 })();
 </script>
