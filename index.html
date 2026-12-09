@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ขอใบกำกับภาษี</title>
+<meta name="claude:search" content="Simple mobile-friendly Thai form for requesting a tax invoice (ใบกำกับภาษี). A customer types their name, address and 13-digit tax ID, presses submit, and sees a success screen; if any field is empty it shows an error instead. Clean single-card layout, also known as a tax invoice request form.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#fff; --text:#1d2733; --muted:#6b7785;
+    --line:#d5dbe2; --brand:#0f6e56; --brand-dark:#0b5744;
+    --err:#c0392b; --err-bg:#fdecea; --ok:#1e8e5a; --ok-bg:#e6f6ee;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:'Noto Sans Thai',system-ui,sans-serif;font-size:16px;line-height:1.5;
+    min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px}
+  .card{width:100%;max-width:480px;background:var(--card);border-radius:16px;
+    box-shadow:0 2px 14px rgba(20,40,60,.08);padding:28px 24px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 22px;font-size:14px}
+  .field{margin-bottom:18px}
+  label{display:block;font-weight:500;margin-bottom:6px}
+  label .req{color:var(--err)}
+  input,textarea{width:100%;font:inherit;color:inherit;padding:12px 14px;
+    border:1.5px solid var(--line);border-radius:10px;background:#fff;outline:none;
+    transition:border-color .15s, box-shadow .15s}
+  textarea{min-height:96px;resize:vertical}
+  input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(15,110,86,.15)}
+  .field.invalid input,.field.invalid textarea{border-color:var(--err);background:var(--err-bg)}
+  .msg{display:none;color:var(--err);font-size:13px;margin-top:5px}
+  .field.invalid .msg{display:block}
+  .hint{color:var(--muted);font-size:13px;margin-top:5px}
+  button{font:inherit;font-weight:500;width:100%;padding:14px;border:0;border-radius:10px;
+    background:var(--brand);color:#fff;cursor:pointer;font-size:17px}
+  button:hover{background:var(--brand-dark)}
+  button.ghost{background:#fff;color:var(--brand);border:1.5px solid var(--brand);margin-top:10px}
+  button.ghost:hover{background:#f1f8f5}
+  .banner{display:none;background:var(--err-bg);color:var(--err);border-radius:10px;
+    padding:10px 14px;margin-bottom:16px;font-size:14px}
+  .banner.show{display:block}
+  /* success */
+  #done{display:none;text-align:center}
+  .check{width:76px;height:76px;border-radius:50%;background:var(--ok-bg);color:var(--ok);
+    display:flex;align-items:center;justify-content:center;margin:6px auto 14px}
+  .check svg{width:40px;height:40px}
+  #done h2{margin:0 0 6px;font-size:24px;color:var(--ok)}
+  #done p{margin:0 0 18px;color:var(--muted)}
+  .summary{text-align:left;background:var(--bg);border-radius:10px;padding:14px 16px;margin-bottom:18px;font-size:14px}
+  .summary dt{color:var(--muted);font-size:12px;margin-top:8px}
+  .summary dt:first-child{margin-top:0}
+  .summary dd{margin:0;white-space:pre-wrap;word-break:break-word}
+</style>
+</head>
+<body>
+<main class="card">
+
+  <form id="form" novalidate>
+    <h1>ขอใบกำกับภาษี</h1>
+    <p class="sub">กรอกข้อมูลให้ครบทุกช่อง แล้วกดส่ง</p>
+
+    <div class="banner" id="banner" role="alert">กรุณากรอกข้อมูลให้ครบทุกช่อง</div>
+
+    <div class="field" id="f-name">
+      <label for="name">ชื่อ (บุคคล / บริษัท) <span class="req">*</span></label>
+      <input id="name" type="text" autocomplete="name" placeholder="เช่น บริษัท ตัวอย่าง จำกัด">
+      <div class="msg">กรุณากรอกชื่อ</div>
+    </div>
+
+    <div class="field" id="f-address">
+      <label for="address">ที่อยู่ <span class="req">*</span></label>
+      <textarea id="address" autocomplete="street-address" placeholder="เลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์"></textarea>
+      <div class="msg">กรุณากรอกที่อยู่</div>
+    </div>
+
+    <div class="field" id="f-tax">
+      <label for="tax">เลขประจำตัวผู้เสียภาษี <span class="req">*</span></label>
+      <input id="tax" type="text" inputmode="numeric" maxlength="17" autocomplete="off" placeholder="ตัวเลข 13 หลัก">
+      <div class="msg" id="tax-msg">กรุณากรอกเลขประจำตัวผู้เสียภาษี</div>
+    </div>
+
+    <button type="submit">ส่งข้อมูล</button>
+  </form>
+
+  <section id="done" aria-live="polite">
+    <div class="check">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+    </div>
+    <h2>Success</h2>
+    <p>ส่งข้อมูลขอใบกำกับภาษีเรียบร้อยแล้ว</p>
+    <dl class="summary">
+      <dt>ชื่อ</dt><dd id="s-name"></dd>
+      <dt>ที่อยู่</dt><dd id="s-address"></dd>
+      <dt>เลขประจำตัวผู้เสียภาษี</dt><dd id="s-tax"></dd>
+    </dl>
+    <button type="button" class="ghost" id="again">กรอกใหม่</button>
+  </section>
+
+</main>
+
+<script>
+(function(){
+  var form = document.getElementById('form');
+  var done = document.getElementById('done');
+  var banner = document.getElementById('banner');
+  var els = {
+    name: document.getElementById('name'),
+    address: document.getElementById('address'),
+    tax: document.getElementById('tax')
+  };
+  var boxes = {
+    name: document.getElementById('f-name'),
+    address: document.getElementById('f-address'),
+    tax: document.getElementById('f-tax')
+  };
+  var taxMsg = document.getElementById('tax-msg');
+
+  function digits(s){ return s.replace(/\D/g,''); }
+
+  function validate(){
+    var v = {
+      name: els.name.value.trim(),
+      address: els.address.value.trim(),
+      tax: digits(els.tax.value)
+    };
+    var ok = true;
+
+    // ช่องว่าง = ไม่ผ่าน
+    boxes.name.classList.toggle('invalid', !v.name);
+    boxes.address.classList.toggle('invalid', !v.address);
+    if (!v.name || !v.address) ok = false;
+
+    // เลขผู้เสียภาษี: ต้องกรอก และต้องครบ 13 หลัก
+    if (!els.tax.value.trim()){
+      taxMsg.textContent = 'กรุณากรอกเลขประจำตัวผู้เสียภาษี';
+      boxes.tax.classList.add('invalid'); ok = false;
+    } else if (v.tax.length !== 13){
+      taxMsg.textContent = 'เลขประจำตัวผู้เสียภาษีต้องมี 13 หลัก';
+      boxes.tax.classList.add('invalid'); ok = false;
+    } else {
+      boxes.tax.classList.remove('invalid');
+    }
+
+    banner.classList.toggle('show', !ok);
+    return ok ? v : null;
+  }
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var v = validate();
+    if (!v) return;               // ไม่ครบ -> ไม่ success
+    document.getElementById('s-name').textContent = v.name;
+    document.getElementById('s-address').textContent = v.address;
+    document.getElementById('s-tax').textContent = v.tax;
+    form.style.display = 'none';
+    done.style.display = 'block';
+  });
+
+  // พอพิมพ์แก้ ให้ข้อความแดงหายไปทีละช่อง
+  Object.keys(els).forEach(function(k){
+    els[k].addEventListener('input', function(){ boxes[k].classList.remove('invalid'); });
+  });
+
+  document.getElementById('again').addEventListener('click', function(){
+    form.reset();
+    banner.classList.remove('show');
+    done.style.display = 'none';
+    form.style.display = 'block';
+    els.name.focus();
+  });
+})();
+</script>
+</body>
+</html>
