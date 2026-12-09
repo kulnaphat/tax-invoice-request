@@ -103,6 +103,10 @@
 
 <script>
 (function(){
+  // ===== ตั้งค่า: วาง URL ของ Apps Script (ลงท้ายด้วย /exec) ตรงนี้ =====
+  var SCRIPT_URL = 'PASTE_APPS_SCRIPT_URL_HERE';
+  // ===================================================================
+
   var form = document.getElementById('form');
   var done = document.getElementById('done');
   var banner = document.getElementById('banner');
@@ -144,19 +148,50 @@
       boxes.tax.classList.remove('invalid');
     }
 
+    banner.textContent = 'กรุณากรอกข้อมูลให้ครบทุกช่อง';
     banner.classList.toggle('show', !ok);
     return ok ? v : null;
   }
 
+  var submitBtn = form.querySelector('button[type=submit]');
+  var sending = false;
+
   form.addEventListener('submit', function(e){
     e.preventDefault();
+    if (sending) return;
     var v = validate();
-    if (!v) return;               // ไม่ครบ -> ไม่ success
-    document.getElementById('s-name').textContent = v.name;
-    document.getElementById('s-address').textContent = v.address;
-    document.getElementById('s-tax').textContent = v.tax;
-    form.style.display = 'none';
-    done.style.display = 'block';
+    if (!v) return;               // ไม่ครบ -> ไม่ส่ง ไม่ success
+
+    sending = true;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'กำลังส่ง...';
+
+    // ส่งไปที่ Google Sheet (ผ่าน Apps Script) แล้วรอคำตอบว่าบันทึกสำเร็จจริง
+    // ใช้ text/plain เพื่อให้เบราว์เซอร์ส่งได้เลยโดยไม่ติดเรื่อง CORS preflight
+    fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: JSON.stringify(v)
+    })
+    .then(function(res){ return res.json(); })
+    .then(function(data){
+      if (!data || !data.ok) throw new Error((data && data.error) || 'save failed');
+      document.getElementById('s-name').textContent = v.name;
+      document.getElementById('s-address').textContent = v.address;
+      document.getElementById('s-tax').textContent = v.tax;
+      form.style.display = 'none';
+      done.style.display = 'block';
+    })
+    .catch(function(){
+      // บันทึกไม่ได้ -> ไม่ขึ้น success
+      banner.textContent = 'ส่งข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+      banner.classList.add('show');
+    })
+    .then(function(){
+      sending = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'ส่งข้อมูล';
+    });
   });
 
   // พอพิมพ์แก้ ให้ข้อความแดงหายไปทีละช่อง
