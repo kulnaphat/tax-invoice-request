@@ -106,15 +106,15 @@ function getSummarySheet_() {
       var r = ref(c);
       return 'IF(' + r + '="-","",' + r + (i < cols.length - 1 ? '&" "' : '') + ')';
     });
-    return '=ARRAYFORMULA(IF(' + nameRef + '="","",TRIM(' + parts.join('&') + ')))';
+    return '=ARRAYFORMULA(IF(LEN(' + nameRef + ')=0,"",TRIM(' + parts.join('&') + ')))';
   };
   var pick = function (col) {
-    return '=ARRAYFORMULA(IF(' + nameRef + '="","",' + ref(col) + '))';
+    return '=ARRAYFORMULA(IF(LEN(' + nameRef + ')=0,"",' + ref(col) + '))';
   };
 
   sheet.getRange(1, 1, 1, SUMMARY_HEADERS.length)
     .setValues([SUMMARY_HEADERS]).setFontWeight('bold').setBackground('#e6f6ee');
-  sheet.getRange('A2').setFormula('=ARRAYFORMULA(IF(' + nameRef + '="","",ROW(' + nameRef + ')-1))');
+  sheet.getRange('A2').setFormula('=ARRAYFORMULA(IF(LEN(' + nameRef + ')=0,"",ROW(' + nameRef + ')-1))');
   sheet.getRange('B2').setFormula(pick('B'));
   sheet.getRange('C2').setFormula(pick('D'));
   sheet.getRange('D2').setFormula(joinAddr(['E', 'F', 'G', 'H', 'I', 'J']));
